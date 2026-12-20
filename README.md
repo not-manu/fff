@@ -421,6 +421,7 @@ require('fff').setup({
   prompt_vim_mode = false,
   wrap_around = false, -- true to wrap the cursor around when moving past the first/last item
   follow_symlinks = false,
+  include_ignored = false, -- index files hidden by .gitignore and .ignore
   -- Allow indexing the user's $HOME directory. Enabled by default.
   -- Disable if you strictly sure you don't want this, as it makes whole fff error hard
   enable_home_dir_scanning = true,
@@ -492,6 +493,8 @@ require('fff').setup({
     -- unbound by default, wipes the whole input line
     -- clear_query = '<C-u>', -- overrides preview_scroll_up in insert mode
     toggle_select = '<Tab>',
+    -- reindex including files hidden by .gitignore and .ignore
+    toggle_ignored = '<A-i>',
     send_to_quickfix = '<C-q>',
     focus_list = '<leader>l',
     focus_preview = '<leader>p',

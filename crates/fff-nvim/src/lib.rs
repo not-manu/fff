@@ -83,6 +83,7 @@ struct PickerInitOpts {
     enable_home_dir_scanning: bool,
     enable_filename_constraint: bool,
     git_recency: Option<GitRecencyConfig>,
+    include_ignored: bool,
 }
 
 impl PickerInitOpts {
@@ -111,6 +112,9 @@ impl PickerInitOpts {
                 git_recency: Self::git_recency_from_lua(
                     t.get::<Option<mlua::Value>>("git_recency")?,
                 )?,
+                include_ignored: t
+                    .get::<Option<bool>>("include_ignored")?
+                    .unwrap_or(false),
             }),
             other => Err(LuaError::RuntimeError(format!(
                 "init opts must be a table, boolean, or nil — got {}",
@@ -159,6 +163,14 @@ impl PickerInitOpts {
     }
 }
 
+fn ignore_options(include_ignored: bool) -> fff::FilePickerIgnoreOptions {
+    fff::FilePickerIgnoreOptions {
+        disable_git: include_ignored,
+        disable_ignore_files: include_ignored,
+        ..Default::default()
+    }
+}
+
 pub fn init_file_picker(
     _: &Lua,
     (base_path, opts): (String, Option<mlua::Value>),
@@ -191,7 +203,12 @@ pub fn init_file_picker(
         let snapshot = unsafe { fff::LayerSnapshot::map(path) }.into_lua_result()?;
         FilePicker::new_from_snapshot(FILE_PICKER.clone(), &FRECENCY, options, snapshot)
     } else {
-        FilePicker::new_with_shared_state(FILE_PICKER.clone(), FRECENCY.clone(), options)
+        FilePicker::new_with_shared_state_and_ignore_options(
+            FILE_PICKER.clone(),
+            FRECENCY.clone(),
+            options,
+            ignore_options(opts.include_ignored),
+        )
     }
     .into_lua_result()?;
 
@@ -263,6 +280,7 @@ pub fn restart_index_in_path(
 
             if let Some(ref picker) = *guard
                 && picker.base_path() == canonical_path
+                && picker.ignore_options().disable_git == opts.include_ignored
             {
                 tracing::info!(?canonical_path, "restart_index_in_path: same dir, skipping");
                 return;
@@ -291,7 +309,7 @@ pub fn restart_index_in_path(
 
         // this will AUTOMATICALLY drop the old picker within a write lock inside the implementation
         // that will stop all the ongoing work and drop all the workeres
-        if let Err(e) = FilePicker::new_with_shared_state(
+        if let Err(e) = FilePicker::new_with_shared_state_and_ignore_options(
             FILE_PICKER.clone(),
             FRECENCY.clone(),
             fff::FilePickerOptions {
@@ -305,6 +323,7 @@ pub fn restart_index_in_path(
                 git_recency,
                 ..Default::default()
             },
+            ignore_options(opts.include_ignored),
         ) {
             tracing::error!(
                 ?e,
@@ -659,6 +678,13 @@ pub fn get_scan_progress(lua: &Lua, _: ()) -> LuaResult<LuaValue> {
 
     table.set("is_index_ready", is_index_ready)?;
     Ok(LuaValue::Table(table))
+}
+
+pub fn includes_ignored(_: &Lua, _: ()) -> LuaResult<bool> {
+    let file_picker = FILE_PICKER.read().into_lua_result()?;
+    Ok(file_picker
+        .as_ref()
+        .is_some_and(|picker| picker.ignore_options().disable_git))
 }
 
 pub fn is_scanning(_: &Lua, _: ()) -> LuaResult<bool> {
@@ -1087,6 +1113,7 @@ fn create_exports(lua: &Lua) -> LuaResult<LuaTable> {
     )?;
     exports.set("cancel_scan", lua.create_function(cancel_scan)?)?;
     exports.set("get_scan_progress", lua.create_function(get_scan_progress)?)?;
+    exports.set("includes_ignored", lua.create_function(includes_ignored)?)?;
     exports.set(
         "refresh_git_status",
         lua.create_function(refresh_git_status)?,

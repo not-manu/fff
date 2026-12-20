@@ -30,6 +30,7 @@ M.remove_file = rust_module.remove_file
 M.cancel_scan = rust_module.cancel_scan
 M.get_scan_progress = rust_module.get_scan_progress
 M.is_scanning = rust_module.is_scanning
+M.includes_ignored = rust_module.includes_ignored
 M.refresh_git_status = rust_module.refresh_git_status
 M.pause_git_status = rust_module.pause_git_status
 M.resume_git_status = rust_module.resume_git_status

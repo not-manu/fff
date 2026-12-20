@@ -17,21 +17,27 @@ pub(crate) fn walk_collect_files(
     follow_symlinks: bool,
     threads: usize,
     synced_files_count: &Arc<AtomicUsize>,
-    _ignore_options: &FilePickerIgnoreOptions,
+    ignore_options: &FilePickerIgnoreOptions,
     _scope: Option<&Path>,
 ) -> crate::Result<WalkOutput> {
+    let use_git = !ignore_options.disable_git;
+    let use_non_git_defaults = backend.is_none() && use_git;
     let mut walk_builder = WalkBuilder::new(base_path);
     walk_builder
         // this is a very important guard for the user opening ~/ or other root non-git dir
-        .hidden(backend.is_none())
-        .git_ignore(true)
-        .git_exclude(true)
-        .git_global(true)
-        .ignore(true)
+        .hidden(use_non_git_defaults)
+        .git_ignore(use_git)
+        .git_exclude(use_git)
+        .git_global(use_git)
+        .ignore(!ignore_options.disable_ignore_files)
         .follow_links(follow_symlinks)
         .threads(threads);
 
-    if backend.is_none()
+    if !use_git {
+        walk_builder.filter_entry(|entry| entry.file_name() != ".git");
+    }
+
+    if use_non_git_defaults
         && let Some(overrides) = non_git_repo_overrides(base_path)
     {
         walk_builder.overrides(overrides);

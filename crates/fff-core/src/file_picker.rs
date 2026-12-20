@@ -1163,13 +1163,6 @@ impl FilePicker {
                 "extra ignore rules require the zlob walker".into(),
             ));
         }
-        if !cfg!(feature = "zlob")
-            && (ignore_options.disable_git || ignore_options.disable_ignore_files)
-        {
-            return Err(Error::WalkFailed(
-                "disabling Git or .ignore files requires the zlob walker".into(),
-            ));
-        }
         if extra_ignore.iter().any(|rule| rule.contains('\0')) {
             return Err(Error::WalkFailed(
                 "extra ignore rules cannot contain NUL bytes".into(),

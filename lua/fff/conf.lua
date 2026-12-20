@@ -45,6 +45,7 @@ local M = {}
 --- @field grep_jump_to_next_file string|string[]
 --- @field grep_jump_to_prev_file string|string[]
 --- @field toggle_select string
+--- @field toggle_ignored string
 --- @field send_to_quickfix string
 --- @field focus_list string
 --- @field focus_preview string
@@ -98,6 +99,7 @@ local M = {}
 --- @field lazy_sync boolean
 --- @field prompt_vim_mode boolean
 --- @field follow_symlinks boolean
+--- @field include_ignored boolean
 --- @field enable_fs_root_scanning boolean
 --- @field enable_home_dir_scanning boolean
 --- @field layout FffLayoutConfig
@@ -267,6 +269,7 @@ local function init()
     prompt_vim_mode = false, -- set to true to enable vim-mode in the prompt: <Esc> leaves insert for normal mode bindings (also allows <leader>p or <leader>l to jump around) the second <Esc> closes the picker
     wrap_around = false, -- set to true to wrap cursor to the opposite end when reaching the first/last item
     follow_symlinks = false, -- set to true to follow symbolic links during file indexing
+    include_ignored = false, -- index files hidden by .gitignore and .ignore (toggle with keymaps.toggle_ignored)
     -- Allow fff in the user's $HOME director.
     enable_home_dir_scanning = true,
     -- Allow fff in a filesystem root (e.g. `/`, `C:\`)
@@ -344,6 +347,8 @@ local function init()
       cycle_forward_query = '<C-Down>',
       -- multi-select keymaps for quickfix
       toggle_select = '<Tab>',
+      -- reindex including files hidden by .gitignore and .ignore
+      toggle_ignored = '<A-i>',
       send_to_quickfix = '<C-q>',
       -- this are specific for the normal mode (you can exit it using any other keybind like jj)
       focus_list = '<leader>l',

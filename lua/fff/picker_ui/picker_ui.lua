@@ -355,6 +355,7 @@ function M.update_status(progress)
       definition_only = 'definitions',
     }
     local mode_label = mode_labels[M.state.grep_mode] or 'plain'
+    if conf.get().include_ignored then mode_label = mode_label .. ' +ignored' end
     local hl
     if M.state.grep_mode == 'plain' then
       hl = config.hl.grep_plain_active or 'Comment'
@@ -411,6 +412,8 @@ function M.update_status(progress)
     end
   end
 
+  if conf.get().include_ignored then status_info = vim.trim('+ignored ' .. status_info) end
+
   if status_info == M.state.last_status_info then return end
   M.state.last_status_info = status_info
 
@@ -433,6 +436,25 @@ local window_has_winfixbuf = utils.window_has_winfixbuf
 
 --- Toggle selection for the current item.
 --- In grep mode, selection is per-occurrence; in file mode, per-file.
+function M.toggle_ignored()
+  if not M.state.active then return end
+  local include = not conf.get().include_ignored
+  if not require('fff.core').set_include_ignored(include) then return end
+
+  local input_buf = M.state.input_buf
+  local function wait(iteration)
+    if not M.state.active or M.state.input_buf ~= input_buf then return end
+    local ok, current = pcall(require('fff.fuzzy').includes_ignored)
+    if ok and current ~= include and iteration < 100 then
+      vim.defer_fn(function() wait(iteration + 1) end, 20)
+      return
+    end
+    M.state.last_status_info = nil
+    M.monitor_scan_progress(0)
+  end
+  wait(0)
+end
+
 function M.toggle_select()
   if not M.state.active then return end
 

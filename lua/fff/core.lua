@@ -105,6 +105,17 @@ end
 --- against the new root.
 --- @param new_path string New directory path to use as base
 --- @return boolean ok `true` if the reindex was scheduled, `false` otherwise
+local function index_options(config)
+  return {
+    follow_symlinks = config.follow_symlinks,
+    enable_fs_root_scanning = config.enable_fs_root_scanning,
+    enable_home_dir_scanning = config.enable_home_dir_scanning,
+    enable_filename_constraint = config.grep and config.grep.enable_filename_constraint,
+    git_recency = config.git and config.git.recency,
+    include_ignored = config.include_ignored,
+  }
+end
+
 M.change_indexing_directory = function(new_path)
   if not new_path or new_path == '' then
     vim.notify('Directory path is required', vim.log.levels.ERROR)
@@ -126,13 +137,7 @@ M.change_indexing_directory = function(new_path)
     return false
   end
 
-  local ok, err = pcall(fff_rust.restart_index_in_path, expanded_path, {
-    follow_symlinks = config.follow_symlinks,
-    enable_fs_root_scanning = config.enable_fs_root_scanning,
-    enable_home_dir_scanning = config.enable_home_dir_scanning,
-    enable_filename_constraint = config.grep and config.grep.enable_filename_constraint,
-    git_recency = config.git and config.git.recency,
-  })
+  local ok, err = pcall(fff_rust.restart_index_in_path, expanded_path, index_options(config))
   if not ok then
     vim.notify('Failed to change directory: ' .. err, vim.log.levels.ERROR)
     return false
@@ -140,6 +145,24 @@ M.change_indexing_directory = function(new_path)
 
   if expanded_path ~= config.base_path then config.mapped_index = nil end
   config.base_path = expanded_path
+  return true
+end
+
+--- Reindex the current base path, including or excluding files hidden by
+--- `.gitignore` and `.ignore`.
+--- @param include boolean
+--- @return boolean ok `true` if the reindex was scheduled
+M.set_include_ignored = function(include)
+  local fff_rust = M.ensure_initialized()
+  local config = require('fff.conf').get()
+  local opts = index_options(vim.tbl_extend('force', config, { include_ignored = include }))
+  local ok, err = pcall(fff_rust.restart_index_in_path, vim.fn.expand(config.base_path), opts)
+  if not ok then
+    vim.notify('Failed to reindex: ' .. err, vim.log.levels.ERROR)
+    return false
+  end
+  config.mapped_index = nil
+  config.include_ignored = include
   return true
 end
 
@@ -197,14 +220,8 @@ M.ensure_initialized = function()
     -- paused before init so the initial scan skips the status read as well
     if M.git_status_updates() ~= 'always' then pcall(fuzzy.pause_git_status) end
 
-    local options = {
-      mapped_index = config.mapped_index and vim.fn.fnamemodify(config.mapped_index, ':p'),
-      follow_symlinks = config.follow_symlinks,
-      enable_fs_root_scanning = config.enable_fs_root_scanning,
-      enable_home_dir_scanning = config.enable_home_dir_scanning,
-      enable_filename_constraint = config.grep and config.grep.enable_filename_constraint,
-      git_recency = config.git and config.git.recency,
-    }
+    local options = index_options(config)
+    options.mapped_index = config.mapped_index and vim.fn.fnamemodify(config.mapped_index, ':p')
     local ok, result = pcall(fuzzy.init_file_picker, config.base_path, options)
     if not ok and options.mapped_index then
       vim.notify(
